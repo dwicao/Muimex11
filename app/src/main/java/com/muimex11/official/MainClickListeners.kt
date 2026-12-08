@@ -9,6 +9,9 @@ import android.widget.Button
 import android.widget.TextView
 import android.widget.Toast
 import androidx.cardview.widget.CardView
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 internal fun MainActivity.setupClickListeners() {
     val prefs = getSharedPreferences(Prefs.MAIN, Context.MODE_PRIVATE)
@@ -419,11 +422,9 @@ private fun MainActivity.setupTweakResetListeners(prefs: SharedPreferences) {
         R.string.msg_touch_reset
     )
     bindCommandReset(R.id.btnResetResolution, "wm size reset && wm density reset", R.string.msg_res_reset)
-    bindCommandReset(
-        R.id.btnResetDns,
-        "settings put global private_dns_mode default && settings delete global private_dns_specifier",
-        R.string.msg_dns_reset
-    )
+    findViewById<android.view.View>(R.id.btnResetDns).setOnClickListener {
+        clearPrivateDns(getString(R.string.msg_dns_reset)) { fetchSystemStatuses() }
+    }
     bindCommandReset(
         R.id.btnResetAnimations,
         "settings put global window_animation_scale 1 && settings put global transition_animation_scale 1 && settings put global animator_duration_scale 1",
@@ -456,6 +457,10 @@ private fun MainActivity.setupBottomActionListeners(prefs: SharedPreferences) {
 }
 
 internal fun MainActivity.resetAllFunctions(prefs: android.content.SharedPreferences, onDone: (() -> Unit)? = null) {
+    // Private DNS is cleared through PrivateDnsHelper (direct / Shizuku
+    // UserService / shell), not the reset shell chain below: a failing
+    // `settings put` segment would abort the rest of the && chain.
+    lifecycleScope.launch(Dispatchers.IO) { PrivateDnsHelper.clear(this@resetAllFunctions) }
     run {
         val lastGame = ShellSanitizer.cleanPkg(prefs.getString(Prefs.KEY_LAST_GAME_MODE, ""))
         val gameModeReset = if (lastGame.isNullOrEmpty()) "" else "cmd game mode standard $lastGame && "
@@ -486,8 +491,6 @@ internal fun MainActivity.resetAllFunctions(prefs: android.content.SharedPrefere
             wm density reset
             settings delete system pointer_speed
             settings put secure long_press_timeout 400
-            settings put global private_dns_mode default
-            settings delete global private_dns_specifier
             settings put global window_animation_scale 1
             settings put global transition_animation_scale 1
             settings put global animator_duration_scale 1

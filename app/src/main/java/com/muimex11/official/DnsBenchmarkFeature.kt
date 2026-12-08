@@ -601,10 +601,8 @@ internal fun MainActivity.showDnsBenchmarkSheet() {
     }
 
     fun applyDotHostname(host: String, label: String) {
-        if (!hasShizukuPermission()) return
         prefs.edit().putString(Prefs.KEY_LAST_DNS, host).apply()
-        val cmd = "settings put global private_dns_mode hostname && settings put global private_dns_specifier $host"
-        runAdbCommand(cmd, getString(R.string.toast_dns_set, label)) {
+        applyPrivateDns(host, getString(R.string.toast_dns_set, label)) {
             fetchSystemStatuses()
         }
     }

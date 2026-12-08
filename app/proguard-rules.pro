@@ -17,3 +17,8 @@
 -keep class com.muimex11.official.DexRefreshSession$* { *; }
 -keep class com.muimex11.official.DexSurfaceFlingerCodes { *; }
 -keep class com.muimex11.official.DexSurfaceFlingerCodes$* { *; }
+
+# Same Shizuku UserService boundary for the Private DNS service.
+-keep class com.muimex11.official.PrivateDnsService { public <init>(android.content.Context); *; }
+-keep class com.muimex11.official.IPrivateDnsService { *; }
+-keep class com.muimex11.official.IPrivateDnsService$* { *; }

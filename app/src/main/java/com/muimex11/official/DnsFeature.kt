@@ -36,8 +36,7 @@ internal fun MainActivity.showDnsDialog() {
         list.addView(optionRow(this, p.name, "${p.desc}  ·  ${p.host}", selected = current.contains(p.host)) {
             sheet.dismiss()
             saveLastDns(prefs, p.host)
-            val cmd = "settings put global private_dns_mode hostname && settings put global private_dns_specifier ${p.host}"
-            runAdbCommand(cmd, getString(R.string.toast_dns_set, p.name)) { fetchSystemStatuses() }
+            applyPrivateDns(p.host, getString(R.string.toast_dns_set, p.name)) { fetchSystemStatuses() }
         })
     }
     list.addView(optionRow(this, getString(R.string.dns_custom), getString(R.string.dns_custom_desc), selected = false) {
@@ -46,8 +45,7 @@ internal fun MainActivity.showDnsDialog() {
     })
     list.addView(optionRow(this, getString(R.string.w_default), getString(R.string.dns_off_desc), selected = current.contains(getString(R.string.w_default))) {
         sheet.dismiss()
-        val cmd = "settings put global private_dns_mode default && settings delete global private_dns_specifier"
-        runAdbCommand(cmd, getString(R.string.msg_dns_default)) { fetchSystemStatuses() }
+        clearPrivateDns(getString(R.string.msg_dns_default)) { fetchSystemStatuses() }
     })
 
     sheet.content(list).button(getString(R.string.btn_cancel), SheetStyle.TEXT).show()
@@ -68,14 +66,13 @@ private fun MainActivity.showCustomDnsDialog(prefs: SharedPreferences) {
     sheet.button(getString(R.string.btn_cancel), SheetStyle.TONAL) { }
     sheet.button(getString(R.string.btn_apply), SheetStyle.PRIMARY, dismiss = false) {
         val host = edit.text?.toString()?.trim().orEmpty()
-        if (host.isEmpty() || !isValidDnsHost(host)) {
+        if (host.isEmpty() || !PrivateDnsHelper.isValidHost(host)) {
             UiToast.error(this@showCustomDnsDialog, getString(R.string.dns_custom_invalid), Toast.LENGTH_SHORT).show()
             return@button
         }
         saveLastDns(prefs, host)
         sheet.dismiss()
-        val cmd = "settings put global private_dns_mode hostname && settings put global private_dns_specifier $host"
-        runAdbCommand(cmd, getString(R.string.toast_dns_set, host)) { fetchSystemStatuses() }
+        applyPrivateDns(host, getString(R.string.toast_dns_set, host)) { fetchSystemStatuses() }
     }
     sheet.show()
 }
@@ -84,10 +81,4 @@ private fun saveLastDns(prefs: SharedPreferences, host: String) {
     prefs.edit().putString(Prefs.KEY_LAST_DNS, host).apply()
 }
 
-private fun isValidDnsHost(host: String): Boolean {
-    if (host.length !in 1..253) return false
-    if (host.contains(' ') || host.contains('\'') || host.contains('"') || host.contains(';') || host.contains('&')) return false
-    val single = Regex("^[A-Za-z0-9]$")
-    if (single.matches(host)) return true
-    return Regex("^[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]$").matches(host)
-}
+

@@ -19,6 +19,13 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Signature-level: only granted to platform/AOSP-testkey-signed installs
+         (or via `pm grant`). When granted, Private DNS is written directly via
+         the Settings API with no shell subprocess involved; otherwise the
+         Shizuku UserService path is used. Harmless when not granted. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />

@@ -108,26 +108,19 @@ class DnsTileService : MuimexTile() {
 
     override fun onClick() {
         super.onClick()
-        if (!ShizukuRunner.isReady()) {
+        if (!PrivateDnsHelper.hasDirectPermission(this) && !ShizukuRunner.isReady()) {
             openApp()
             return
         }
         tileScope.launch {
-            val mode = ShizukuRunner.query("settings get global private_dns_mode").trim()
-            val turningOff = mode == "hostname"
+            val turningOff = PrivateDnsHelper.currentMode(this@DnsTileService) == "hostname"
             val prefs = getSharedPreferences(Prefs.MAIN, Context.MODE_PRIVATE)
             val saved = prefs.getString(Prefs.KEY_LAST_DNS, "one.one.one.one")?.trim().orEmpty()
-            val host = if (saved.isNotEmpty() && saved.matches(Regex("^[A-Za-z0-9][A-Za-z0-9.-]*[A-Za-z0-9]$"))) saved else "one.one.one.one"
+            val host = if (PrivateDnsHelper.isValidHost(saved)) saved else "one.one.one.one"
             val res = if (turningOff) {
-                ShizukuRunner.exec(
-                    "settings put global private_dns_mode default && " +
-                        "settings delete global private_dns_specifier"
-                )
+                PrivateDnsHelper.clear(this@DnsTileService)
             } else {
-                ShizukuRunner.exec(
-                    "settings put global private_dns_mode hostname && " +
-                        "settings put global private_dns_specifier $host"
-                )
+                PrivateDnsHelper.applyHost(this@DnsTileService, host)
             }
             withContext(Dispatchers.Main) {
                 if (res.ok) {
@@ -146,9 +139,8 @@ class DnsTileService : MuimexTile() {
 
     private suspend fun refresh() {
         val t = qsTile ?: return
-        val ready = ShizukuRunner.isReady()
-        val on = ready && ShizukuRunner.query("settings get global private_dns_mode")
-            .trim() == "hostname"
+        val ready = PrivateDnsHelper.hasDirectPermission(this) || ShizukuRunner.isReady()
+        val on = ready && PrivateDnsHelper.currentMode(this) == "hostname"
         withContext(Dispatchers.Main) {
             t.setActive(on && ready, getString(R.string.tile_dns))
         }
