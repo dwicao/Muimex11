@@ -1,8 +1,8 @@
 {
-  "versionCode": 70,
-  "versionName": "4.40",
-  "apkUrl": "https://github.com/dwicao/Muimex11/releases/download/v4.40/Muimex11-4.40.apk",
-  "releaseNotes": "Muimex11 4.40",
+  "versionCode": 71,
+  "versionName": "4.41",
+  "apkUrl": "https://github.com/dwicao/Muimex11/releases/download/v4.41/Muimex11-4.41.apk",
+  "releaseNotes": "settings put global private_dns_* through Shizuku.newProcess -> sh -c exited 255 with SecurityException (WRITE_SECURE_SETTINGS) on the reporter's device: SettingsProvider.mutateGlobalSetting checks the calling process, and the spawned settings grandchild does not reliably carry the privileged identity.\n\nPrivateDnsHelper now layers three verified paths:\n1. Direct Settings.Global write when this install holds\n   WRITE_SECURE_SETTINGS (platform/AOSP-testkey-signed or pm-granted;\n   permission declared in the manifest).\n2. New IPrivateDnsService UserService writing from inside the Shizuku\n   server process (shell/root) with clearCallingIdentity, owner-checked,\n   read-back verified - mirroring the DexHzService pattern.\n3. Legacy shell command as fallback.\n\nAll Private DNS entry points (provider dialog, custom host, DNS benchmark\napply, QS tile, DNS reset button, reset-all) route through the helper.\nBump to 4.41 (versionCode 71).",
   "mandatory": false,
-  "sha256": "2f58ab679487b4bf0bba5fe68ccc3f4f994d76137c1e00546b066a764dc3fbd1"
+  "sha256": "165f3183538415aa0b43284b09526fefb891bf66875a2726286edf0cab1c63a0"
 }
