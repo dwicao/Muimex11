@@ -68,6 +68,9 @@ RAM booster · cache cleaner · app freezer · fstrim · fixed-performance modes
 
 This fork is 80+ commits ahead of upstream. Highlights, newest first:
 
+### Shizuku binder recovery (v4.42)
+- **"Shizuku is not running" while it was running — fixed on both sides.** Binder delivery is pushed asynchronously by the server after process start; Muimex only checked once at startup and, on a miss, closed itself and launched the manager, leaving a stale offline state (paired with the dwicao/Shizuku v13.12.0 server fix that retries delivery instead of giving up). Muimex now registers binder received/dead listeners, re-checks on resume, re-checks shortly after a missed startup delivery, and waits briefly for the binder before failing a command. The offline banner tap (explicit) still opens the manager.
+
 ### Reliability & engineering (v4.35)
 - **Charge alarm actually runs in the background again** — `BatteryAlarmService` declared `foregroundServiceType="health"` while calling `startForeground(..., TYPE_SPECIAL_USE)`, and the resulting API 34+ rejection was swallowed by an empty catch. It is now a `specialUse` service like the other overlays, and a rejected foreground start is logged instead of vanishing.
 - **Tweak state is typed, not text** — "is this already applied?" was answered by substring-matching the *localized* status label (`status.contains("Recently")`), so editing copy or switching to Indonesian could change what a button does. `StatusRegistry` now holds a `StatusKind` per card, fed by real read-back, and the UI colours themselves derive from it.

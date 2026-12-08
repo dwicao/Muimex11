@@ -13,25 +13,47 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import rikka.shizuku.Shizuku
 
-internal fun MainActivity.checkShizukuStatus() {
+internal fun MainActivity.checkShizukuStatus(fromBinderArrival: Boolean = false) {
     val binderUp = try { Shizuku.pingBinder() } catch (_: Exception) { false }
-    if (binderUp || isShizukuInstalled()) {
-        if (binderUp) {
-            if (hasShizukuPermission()) {
-                updateShizukuBannerUI(true)
-                fetchSystemStatuses()
-            } else {
-                updateShizukuBannerUI(false)
-            }
+    if (binderUp) {
+        shizukuRecheckScheduled = false
+        if (hasShizukuPermission()) {
+            updateShizukuBannerUI(true)
+            fetchSystemStatuses()
         } else {
-            // Manager present (possibly hidden via stealth mode) but service not running.
             updateShizukuBannerUI(false)
-            UiToast.warning(this, getString(R.string.toast_shizuku_not_running_launch), Toast.LENGTH_LONG).show()
-            launchShizukuApp()
         }
+        return
+    }
+    if (isShizukuInstalled()) {
+        // Manager present (possibly hidden via stealth mode) but the binder
+        // is not here (yet). Delivery is pushed asynchronously by the server
+        // after process start and can lag or be missed for a backgrounded or
+        // cached process — that does NOT mean the server is down. Stay open,
+        // show offline, and re-check shortly; the binder-received listener
+        // also refreshes instantly when delivery lands. (Previously this
+        // branch launched the manager and finished Muimex, so a startup race
+        // made it look like "Shizuku is not running" while it actually was,
+        // and every later command kept failing on the stale offline state.)
+        updateShizukuBannerUI(false)
+        if (!fromBinderArrival) scheduleShizukuRechecks()
     } else {
         updateShizukuBannerUI(false)
         showShizukuRequiredDialog()
+    }
+}
+
+private fun MainActivity.scheduleShizukuRechecks() {
+    if (shizukuRecheckScheduled) return
+    shizukuRecheckScheduled = true
+    val root = findViewById<android.view.View>(android.R.id.content) ?: return
+    for (delayMs in longArrayOf(1_500L, 4_000L)) {
+        root.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
+            if (ShizukuRunner.isReady()) {
+                checkShizukuStatus(fromBinderArrival = true)
+            }
+        }, delayMs)
     }
 }
 
@@ -144,7 +166,9 @@ internal fun MainActivity.updateShizukuBannerUI(isConnected: Boolean) {
         if (isConnected) {
             UiToast.success(this, getString(R.string.toast_shizuku_ok), Toast.LENGTH_SHORT).show()
         } else {
-            checkShizukuStatus()
+            // Explicit tap on the offline banner: open the manager so the
+            // user can (re)start the service. Automatic paths never do this.
+            launchShizukuApp()
         }
     }
 }

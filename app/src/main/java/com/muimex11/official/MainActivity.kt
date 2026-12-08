@@ -18,6 +18,9 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.io.File
 import rikka.shizuku.Shizuku
 
@@ -47,6 +50,27 @@ class MainActivity : AppCompatActivity() {
             onNotifPermResult = null
             cb?.invoke(granted)
         }
+
+    internal var shizukuRecheckScheduled = false
+
+    /**
+     * Binder delivery is pushed asynchronously by the Shizuku server after
+     * this process starts; without these listeners a delivery that lands
+     * after the startup check (or after returning from starting Shizuku)
+     * never refreshed the UI, leaving a stale "Shizuku offline" banner and
+     * failing-looking commands until the process restarted.
+     */
+    internal val binderReceivedListener = Shizuku.OnBinderReceivedListener {
+        lifecycleScope.launch(Dispatchers.Main) {
+            if (!isFinishing && !isDestroyed) checkShizukuStatus(fromBinderArrival = true)
+        }
+    }
+
+    internal val binderDeadListener = Shizuku.OnBinderDeadListener {
+        lifecycleScope.launch(Dispatchers.Main) {
+            if (!isFinishing && !isDestroyed) updateShizukuBannerUI(false)
+        }
+    }
 
     internal val permissionListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
         if (requestCode == SHIZUKU_REQUEST_CODE) {
@@ -83,6 +107,8 @@ class MainActivity : AppCompatActivity() {
         updateDeviceInfo()
 
         Shizuku.addRequestPermissionResultListener(permissionListener)
+        Shizuku.addBinderReceivedListener(binderReceivedListener)
+        Shizuku.addBinderDeadListener(binderDeadListener)
         checkShizukuStatus()
         DexHzBridge.restoreIfWanted(this)
         setupClickListeners()
@@ -104,6 +130,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        // Returning from starting (or restarting) Shizuku in the manager:
+        // re-check instead of trusting the state captured at onCreate.
+        if (!ShizukuRunner.isReady()) checkShizukuStatus()
         updateDeviceInfo()
         refreshFreezeStatus()
         syncScreenSchedule()
@@ -126,6 +155,8 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         stopScreenSchedule()
         Shizuku.removeRequestPermissionResultListener(permissionListener)
+        Shizuku.removeBinderReceivedListener(binderReceivedListener)
+        Shizuku.removeBinderDeadListener(binderDeadListener)
     }
 
 

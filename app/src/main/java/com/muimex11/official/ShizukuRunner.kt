@@ -33,6 +33,42 @@ object ShizukuRunner {
             Shizuku.checkSelfPermission() == android.content.pm.PackageManager.PERMISSION_GRANTED
     } catch (_: Exception) { false }
 
+    private fun isBinderAlive(): Boolean = try {
+        Shizuku.pingBinder()
+    } catch (_: Exception) { false }
+
+    /**
+     * Polls [condition] until it holds or [timeoutMs] elapses. Clock and
+     * sleep are injectable so the wait/retry behavior is unit-testable.
+     * Only call from background threads (it sleeps).
+     */
+    fun awaitCondition(
+        timeoutMs: Long,
+        intervalMs: Long = 150L,
+        nanoTime: () -> Long = System::nanoTime,
+        sleep: (Long) -> Unit = { Thread.sleep(it) },
+        condition: () -> Boolean
+    ): Boolean {
+        if (condition()) return true
+        val deadline = nanoTime() + timeoutMs * 1_000_000L
+        while (true) {
+            val remainingMs = (deadline - nanoTime()) / 1_000_000L
+            if (remainingMs <= 0) return condition()
+            sleep(minOf(intervalMs, remainingMs))
+            if (condition()) return true
+        }
+    }
+
+    /**
+     * Binder delivery is asynchronous: the server pushes the binder after
+     * this process starts (process/uid observers), so a command issued in
+     * the first moments — or right after returning from starting Shizuku —
+     * can legitimately beat delivery. Wait briefly for it instead of
+     * failing instantly with "Shizuku is not running".
+     */
+    fun awaitBinder(timeoutMs: Long = 2_000L): Boolean =
+        awaitCondition(timeoutMs) { isBinderAlive() }
+
     /**
      * Runs several read-only queries in **one** shell process and returns the
      * tagged output (`key -> text`).
@@ -54,6 +90,7 @@ object ShizukuRunner {
     fun exec(cmd: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS): ShellResult {
         var proc: Process? = null
         return try {
+            if (!isBinderAlive()) awaitBinder()
             proc = Shizuku.newProcess(arrayOf("sh", "-c", cmd), null, null)
             val p = proc
             val outReader = p.inputStream.bufferedReader()

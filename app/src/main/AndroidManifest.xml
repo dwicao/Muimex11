@@ -26,6 +26,11 @@
     <uses-permission
         android:name="android.permission.WRITE_SECURE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
+    <!-- Required by the Shizuku server to discover this app as a client and
+         push the binder to its ShizukuProvider (BinderSender gates on this
+         requested permission). Also merged from the provider AAR; declared
+         explicitly so the requirement does not depend on library merging. -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
