@@ -1,5 +1,6 @@
 package com.muimex11.official
 
+import android.content.Context
 import rikka.shizuku.Shizuku
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
@@ -18,6 +19,9 @@ data class ShellResult(val code: Int, val out: String, val err: String = "") {
 object ShizukuRunner {
     const val DEFAULT_TIMEOUT_MS = 8_000L
     const val QUERY_TIMEOUT_MS = 5_000L
+
+    /** Set from MainApplication; enables the PrivilegedRouter fast path. */
+    @Volatile var appContext: Context? = null
 
     // Shared pool — creating a new executor per exec() churns threads
     // during 1s FPS polling and risks thread leaks on timeout paths.
@@ -88,6 +92,82 @@ object ShizukuRunner {
     }
 
     fun exec(cmd: String, timeoutMs: Long = DEFAULT_TIMEOUT_MS): ShellResult {
+        val ctx = appContext
+        if (ctx != null) {
+            val plan = PrivilegedRouter.plan(cmd)
+            if (plan != null) return execPlan(ctx, plan, timeoutMs)
+        }
+        return execLegacy(cmd, timeoutMs)
+    }
+
+    /**
+     * Executes a [PrivilegedRouter] plan stepwise, preserving `&&`/`;`
+     * semantics. Permission-gated steps run through [PrivilegedOps]
+     * (server process); on failure the original shell segment is executed
+     * as fallback so behavior is never worse than the legacy path, and the
+     * privileged error is appended for diagnostics.
+     */
+    private fun execPlan(
+        ctx: Context,
+        plan: List<PrivilegedRouter.Step>,
+        timeoutMs: Long
+    ): ShellResult {
+        val outSb = StringBuilder()
+        val errSb = StringBuilder()
+        var prevOk = true
+        var lastCode = 0
+        for ((index, step) in plan.withIndex()) {
+            if (index > 0 && step.sepBefore == '&' && !prevOk) continue
+            when (val kind = step.kind) {
+                is PrivilegedRouter.Kind.Shell -> {
+                    val r = execLegacy(kind.text, timeoutMs)
+                    if (r.out.isNotEmpty()) outSb.append(r.out).append('\n')
+                    if (r.err.isNotEmpty()) errSb.append(r.err).append('\n')
+                    prevOk = r.ok
+                    lastCode = r.code
+                }
+                is PrivilegedRouter.Kind.Put -> {
+                    val error = PrivilegedOps.putSetting(ctx, kind.ns, kind.key, kind.value)
+                    if (error == null) {
+                        prevOk = true; lastCode = 0
+                    } else {
+                        val r = execLegacy(step.shellText, timeoutMs)
+                        if (r.out.isNotEmpty()) outSb.append(r.out).append('\n')
+                        errSb.append("privileged putSetting ${kind.ns}/${kind.key}: ").append(error).append('\n')
+                        if (r.err.isNotEmpty()) errSb.append(r.err).append('\n')
+                        prevOk = r.ok; lastCode = r.code
+                    }
+                }
+                is PrivilegedRouter.Kind.KillAll -> {
+                    val error = PrivilegedOps.killAll(ctx)
+                    if (error == null) {
+                        prevOk = true; lastCode = 0
+                    } else {
+                        val r = execLegacy(step.shellText, timeoutMs)
+                        if (r.out.isNotEmpty()) outSb.append(r.out).append('\n')
+                        errSb.append("privileged killAllBackgroundProcesses: ").append(error).append('\n')
+                        if (r.err.isNotEmpty()) errSb.append(r.err).append('\n')
+                        prevOk = r.ok; lastCode = r.code
+                    }
+                }
+                is PrivilegedRouter.Kind.ForceStop -> {
+                    val error = PrivilegedOps.forceStop(ctx, kind.pkg)
+                    if (error == null) {
+                        prevOk = true; lastCode = 0
+                    } else {
+                        val r = execLegacy(step.shellText, timeoutMs)
+                        if (r.out.isNotEmpty()) outSb.append(r.out).append('\n')
+                        errSb.append("privileged forceStop ${kind.pkg}: ").append(error).append('\n')
+                        if (r.err.isNotEmpty()) errSb.append(r.err).append('\n')
+                        prevOk = r.ok; lastCode = r.code
+                    }
+                }
+            }
+        }
+        return ShellResult(lastCode, outSb.toString().trim(), errSb.toString().trim())
+    }
+
+    private fun execLegacy(cmd: String, timeoutMs: Long): ShellResult {
         var proc: Process? = null
         return try {
             if (!isBinderAlive()) awaitBinder()

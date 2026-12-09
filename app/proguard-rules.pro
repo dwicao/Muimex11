@@ -22,3 +22,8 @@
 -keep class com.muimex11.official.PrivateDnsService { public <init>(android.content.Context); *; }
 -keep class com.muimex11.official.IPrivateDnsService { *; }
 -keep class com.muimex11.official.IPrivateDnsService$* { *; }
+
+# And for the privileged-ops (settings writes / kill-all / force-stop) service.
+-keep class com.muimex11.official.PrivilegedOpsService { public <init>(android.content.Context); *; }
+-keep class com.muimex11.official.IPrivilegedOpsService { *; }
+-keep class com.muimex11.official.IPrivilegedOpsService$* { *; }

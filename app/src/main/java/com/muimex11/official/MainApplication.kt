@@ -6,6 +6,7 @@ import androidx.appcompat.app.AppCompatDelegate
 class MainApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        ShizukuRunner.appContext = applicationContext
         CrashReporter.install(this)
         MirrorDisplayManager.init(this)
 

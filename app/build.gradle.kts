@@ -16,8 +16,8 @@ android {
         applicationId = "com.muimex11.official"
         minSdk = 24
         targetSdk = 37
-        versionCode = 72
-        versionName = "4.42"
+        versionCode = 73
+        versionName = "4.43"
     }
 
     if (releaseKeystorePath != null) {
