@@ -203,7 +203,7 @@ internal object PrivilegedRouter {
 
     fun plan(cmd: String): List<Step>? {
         if (cmd.any { it == '\n' || it == '|' || it == '>' || it == '<' || it == '`' }) return null
-        if (cmd.contains("$(") || cmd.contains("${")) return null
+        if (cmd.contains("$(") || cmd.contains("\${")) return null
 
         val raw = splitSegments(cmd) ?: return null
         val steps = ArrayList<Step>(raw.size)
