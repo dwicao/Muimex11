@@ -3,7 +3,6 @@ package com.muimex11.official;
 import android.content.Context;
 import android.os.Binder;
 import android.os.IBinder;
-import android.os.UserHandle;
 import android.provider.Settings;
 import android.system.Os;
 
@@ -103,7 +102,8 @@ public final class PrivilegedOpsService extends IPrivilegedOpsService.Stub {
         try {
             Object iam = activityManager();
             Method method = findMethod(iam.getClass(), "forceStopPackage");
-            method.invoke(iam, pkg, UserHandle.myUserId());
+            int userId = Os.getuid() / 100000;
+            method.invoke(iam, pkg, userId);
             return "";
         } catch (Exception e) {
             return error("forceStopPackage(" + pkg + "): " + describe(e));
