@@ -1,8 +1,8 @@
 {
-  "versionCode": 72,
-  "versionName": "4.42",
-  "apkUrl": "https://github.com/dwicao/Muimex11/releases/download/v4.42/Muimex11-4.42.apk",
-  "releaseNotes": "The server pushes the binder asynchronously after process start. Muimex checked pingBinder once in onCreate; on a miss it launched the manager and finished itself, and with no binder-received listener and no onResume recheck the stale offline state persisted \u2014 'Shizuku is not running' and every command failed although the server was up (other apps recovered via listeners/rechecks; the dwicao/Shizuku server v13.12.0 now also retries delivery).\n\n- Register OnBinderReceived/OnBinderDead listeners: refresh banner + statuses the moment delivery lands (or dies).\n- Re-check in onResume (returning from starting Shizuku in the manager).\n- On a startup miss with the manager installed: stay open, show offline, schedule rechecks at 1.5s/4s instead of launching the manager + finishAffinity. The banner tap remains the explicit open-manager path.\n- ShizukuRunner.exec waits up to 2s for binder delivery before failing (awaitCondition, unit-tested with a fake clock).\n- Declare moe.shizuku.manager.permission.API_V23 explicitly (server gates binder push on it; was only present via AAR manifest merge).\n\nBump to 4.42 (versionCode 72). Pairs with dwicao/Shizuku 13.12.0.",
+  "versionCode": 73,
+  "versionName": "4.43",
+  "apkUrl": "https://github.com/dwicao/Muimex11/releases/download/v4.43/Muimex11-4.43.apk",
+  "releaseNotes": "Muimex11 4.43",
   "mandatory": false,
-  "sha256": "17c45d45237d1624fcd014dd6d3f6572a21b713dd0b85d884052b9b7d9dedb5a"
+  "sha256": "06b3b8ba495dc566fbc08ec9432369a52cea752cb604a500e1dd4cf756c357c1"
 }
